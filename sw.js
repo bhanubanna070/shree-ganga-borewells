@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sgb-bill-v2';
+const CACHE_NAME = 'sgb-bill-v3';
 const ASSETS = [
   './bill.html',
   './bill-manifest.json',
