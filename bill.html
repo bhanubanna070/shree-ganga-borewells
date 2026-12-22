@@ -291,13 +291,13 @@
 
       <div class="field" style="margin-top:16px;">
         <label>Payment QR Code</label>
-        <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
-          <input type="checkbox" id="qrCheckbox" checked onchange="toggleQRVisibility()">
-          <span>Show Payment QR on Bill</span>
+        <div style="display:flex; align-items:center; gap:8px; margin-top:6px; flex-wrap:wrap;">
+          <button class="q-btn" id="qrChangeBtn" onclick="document.getElementById('qrUpload').click()">Change QR Photo</button>
+          <button class="q-btn" id="qrDefaultBtn" style="display:none; opacity:0.7;" onclick="resetQRToDefault()">Use Default qr.png</button>
+          <span style="font-size:0.65rem; color:var(--muted); margin-top:2px; white-space:nowrap;">Scan to Pay via UPI</span>
+          <input type="text" id="upiId" placeholder="UPI ID (optional)" style="flex:1; min-width:120px; height:32px; font-size:0.85rem; padding:0 12px; border:1px solid var(--line); border-radius:var(--radius); background:var(--white); outline:none;">
         </div>
         <input type="file" id="qrUpload" accept="image/png,image/jpeg,image/webp" onchange="handleQRUpload()" style="display:none;">
-        <button class="q-btn" style="margin-left:8px;" onclick="document.getElementById('qrUpload').click()">Upload/Change Payment QR Image</button>
-        <button class="q-btn" style="margin-left:8px; opacity:0.7;" onclick="removeQR()">Remove QR</button>
       </div>
 
       <button class="btn btn-reset full" onclick="resetForm()">Reset / New Bill</button>
@@ -473,6 +473,15 @@
     // QR Code handling
     let qrDataURL = null;
 
+    function initQR() {
+      const savedQR = localStorage.getItem('sgb_payment_qr');
+      if (savedQR) {
+        qrDataURL = savedQR;
+        document.getElementById('qrDefaultBtn').style.display = 'block';
+      }
+      renderQR();
+    }
+
     function handleQRUpload(e) {
       const file = e.target.files[0];
       if (!file) return;
@@ -503,46 +512,43 @@
           ctx.drawImage(img, 0, 0, width, height);
 
           qrDataURL = canvas.toDataURL('image/png');
-          document.getElementById('qrCheckbox').checked = true;
-          toggleQRVisibility();
-          updateBill();
+          localStorage.setItem('sgb_payment_qr', qrDataURL);
+          document.getElementById('qrDefaultBtn').style.display = 'block';
+          renderQR();
         };
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
     }
 
-    function removeQR() {
+    function resetQRToDefault() {
       qrDataURL = null;
-      document.getElementById('qrCheckbox').checked = false;
-      toggleQRVisibility();
-      updateBill();
+      localStorage.removeItem('sgb_payment_qr');
+      document.getElementById('qrDefaultBtn').style.display = 'none';
+      renderQR();
     }
 
-    function toggleQRVisibility() {
+    function renderQR() {
       const qrBox = document.getElementById('qrBox');
-      const qrCheckbox = document.getElementById('qrCheckbox');
       const imgStyle = 'max-width:110px; max-height:110px; width:auto; height:auto; border:1px solid var(--line); padding:4px; display:block; margin:0 auto;';
+      const upiId = document.getElementById('upiId').value;
 
-      if (qrCheckbox.checked) {
-        if (qrDataURL) {
-          const img = document.createElement('img');
-          img.src = qrDataURL;
-          img.alt = 'Payment QR Code';
-          img.style.cssText = imgStyle;
-          qrBox.textContent = '';
-          qrBox.appendChild(img);
-        } else {
-          // Fallback to qr.png
-          const img = document.createElement('img');
-          img.src = 'qr.png.jpeg';
-          img.alt = 'UPI QR Code';
-          img.style.cssText = imgStyle;
-          qrBox.textContent = '';
-          qrBox.appendChild(img);
-        }
-      } else {
-        qrBox.textContent = '';
+      qrBox.textContent = '';
+
+      const img = document.createElement('img');
+      img.src = qrDataURL || 'qr.png.jpeg';
+      img.alt = 'Payment QR Code';
+      img.style.cssText = imgStyle;
+      img.onerror = () => { qrBox.style.display = 'none'; };
+
+      qrBox.style.display = 'block';
+      qrBox.appendChild(img);
+
+      if (upiId) {
+        const div = document.createElement('div');
+        div.style.marginTop = '4px';
+        div.textContent = upiId;
+        qrBox.appendChild(div);
       }
     }
 
@@ -568,47 +574,16 @@
       agentSigNameDisplay.innerText = 'Lakhan Singh Solanki';
     }
 
-    // Hook into updateBill to also update signatures
+    // Hook into updateBill to also update signatures and QR
     const originalUpdateBill = updateBill;
     updateBill = function() {
       originalUpdateBill();
       updateSignatures();
+      renderQR();
     };
 
-    function sendWhatsApp() {
-      const phone = document.getElementById('custPhone').value;
-      if (!phone || phone.length < 10) { alert("Enter valid customer number"); return; }
-      
-      const comp = document.getElementById('compName').value;
-      const bNo = document.getElementById('billNo').value;
-      const name = document.getElementById('custName').value;
-      const service = document.getElementById('serviceType').value;
-      const bSize = document.getElementById('boreSize').value;
-      const grand = document.getElementById('pGrand').textContent;
-      const due = document.getElementById('pDue').textContent;
-
-      let msg = `*${comp.toUpperCase()}*\n`;
-      msg += `Agent: Lakhan Singh Solanki\n`;
-      msg += `--------------------------\n`;
-      msg += `*BILL RECEIPT* (#${bNo})\n`;
-      msg += `Date: ${today}\n\n`;
-      msg += `Customer: *${name}*\n`;
-      msg += `Service: ${service} (${bSize})\n\n`;
-      
-      msg += `- Drilling: ${document.getElementById('drillFeet').value}ft × ₹${document.getElementById('drillRate').value}\n`;
-      if (document.getElementById('casingFeet').value > 0) msg += `- Casing: ${document.getElementById('casingFeet').value}ft × ₹${document.getElementById('casingRate').value}\n`;
-      if (document.getElementById('weldJoints').value > 0) msg += `- Welding: ${document.getElementById('weldJoints').value} joints\n`;
-      
-      msg += `--------------------------\n`;
-      msg += `*GRAND TOTAL: ${grand}*\n`;
-      msg += `Paid: ${inr(document.getElementById('paidAmt').value)}\n`;
-      msg += `*BALANCE DUE: ${due}*\n\n`;
-      msg += `Thank you!`;
-
-      window.open(`https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
-    }
-
-    function resetForm() { if(confirm("Clear all fields?")) location.reload(); }
+    // Initialize
+    initQR();
     updateBill();
   </script>
 
