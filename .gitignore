@@ -1,0 +1,8 @@
+.env
+.ev
+*.key
+*.bak
+*.tmp
+Thumbs.db
+.DS_Store
+node_modules/
